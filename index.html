@@ -797,8 +797,8 @@ function renderChrome(){
   var n=$('#notice'), msg='';
   if(state.local) msg=state.localMsg||'Đang lưu tạm trong trình duyệt này, chưa đồng bộ giữa các thiết bị. Mở trang bằng tài khoản Claude của bạn để lưu vào kho chung.';
   else if(state.errMsg) msg=state.errMsg;
-  else if(state.slow && !(state.got.characters && state.got.personas)) msg='Chưa kết nối được kho dữ liệu. Nếu đang mất mạng, trang sẽ tự cập nhật khi có lại.';
-  else if(state.stale) msg='Dữ liệu có thể chưa mới nhất, đang chờ kho phản hồi.';
+  //else if(state.slow && !(state.got.characters && state.got.personas)) msg='Chưa kết nối được kho dữ liệu. Nếu đang mất mạng, trang sẽ tự cập nhật khi có lại.';
+  //else if(state.stale) msg='Dữ liệu có thể chưa mới nhất, đang chờ kho phản hồi.';
   n.textContent=msg; n.hidden=!msg;
 }
 function sampleCard(){
