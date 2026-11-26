@@ -3,8 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#1a2c4d" media="(prefers-color-scheme: dark)">
-<meta name="theme-color" content="#cfe3f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" id="tc" content="#1a2c4d">
+<script>
+/* theme: saved choice wins, otherwise follow the device once; runs early so there is no flash */
+(function(){
+  var t=null;
+  try{ t=localStorage.getItem('besua:theme'); }catch(e){}
+  if(t!=='light'&&t!=='dark'){ try{ t=window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'; }catch(e){ t='dark'; } }
+  document.documentElement.setAttribute('data-theme',t);
+  var m=document.getElementById('tc'); if(m) m.setAttribute('content',t==='light'?'#cfe3f4':'#1a2c4d');
+})();
+</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231a2c4d'/%3E%3Cpath d='M12 34C12 20 21 12 32 12s20 8 20 22c-4 2-8 0-12 2s-8 0-12 2-8 0-12-2-4-2-4 0z' fill='none' stroke='%23eef5ff' stroke-width='3' stroke-linejoin='round'/%3E%3Cpath d='M22 38c-2 6 2 8 0 14M32 38c-2 6 2 10 0 16M42 38c2 6-2 8 0 14' fill='none' stroke='%23eef5ff' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
 <title>Bể Sứa</title>
@@ -165,8 +174,6 @@ button,input,select,textarea{font:inherit;color:inherit}
 @keyframes rise{0%{transform:translate3d(0,0,0);opacity:0}8%{opacity:.9}85%{opacity:.75}100%{transform:translate3d(var(--bx),-118vh,0);opacity:0}}
 .drifter{position:absolute;left:var(--x);top:var(--y);width:var(--w);will-change:transform}
 .drifter .jelly{opacity:var(--o)}
-.swimmer{position:absolute;left:0;top:var(--y);width:var(--w);will-change:transform}
-.swimmer .flip.r{transform:scaleX(-1)}
 .shaft{position:absolute;top:-12vh;right:-6vw;width:48vw;height:105vh;transform-origin:100% 0;transform:rotate(14deg);filter:blur(16px);
   background:linear-gradient(195deg,var(--shaft),transparent 72%);animation:shaft 14s ease-in-out infinite alternate}
 @keyframes shaft{from{opacity:.55}to{opacity:1}}
@@ -229,23 +236,6 @@ button,input,select,textarea{font:inherit;color:inherit}
 @keyframes tsw{from{transform:skewX(-5deg)}to{transform:skewX(5deg)}}
 @keyframes asw{from{transform:skewX(3deg) scaleY(.97)}to{transform:skewX(-3deg) scaleY(1.04)}}
 
-/* ===== cute swimmers ===== */
-.cr svg{display:block;width:100%;height:auto;overflow:visible}
-.cr .fb{fill:hsl(var(--h) 70% var(--fl) / .95);stroke:rgba(var(--ink-rgb),.85);stroke-width:1.4;stroke-linejoin:round;stroke-linecap:round}
-.cr .fl{fill:none;stroke:rgba(var(--ink-rgb),.6);stroke-width:1.2;stroke-linecap:round}
-.cr .eye{fill:var(--fish-eye)}
-.cr .spark{fill:#fff}
-.cr .blush{fill:hsl(8 90% 76% / .6)}
-.cr .belly{fill:rgba(255,255,255,.55)}
-.cr .tail{transform-box:fill-box;transform-origin:0% 50%;animation:wag .55s ease-in-out infinite alternate;animation-delay:var(--d,0s)}
-@keyframes wag{from{transform:rotate(-14deg)}to{transform:rotate(14deg)}}
-.cr.fishw{animation:bob 2.2s ease-in-out infinite alternate;animation-delay:var(--d,0s)}
-@keyframes bob{from{transform:translateY(-4px)}to{transform:translateY(4px)}}
-.cr .puff{transform-box:fill-box;transform-origin:50% 50%;animation:puff 3.4s ease-in-out infinite}
-@keyframes puff{0%,100%{transform:scale(.95)}50%{transform:scale(1.07)}}
-.cr .flap{transform-box:fill-box;transform-origin:80% 20%;animation:flap 1.7s ease-in-out infinite alternate}
-@keyframes flap{from{transform:rotate(-16deg)}to{transform:rotate(14deg)}}
-
 /* ===== header ===== */
 .top{position:relative;display:flex;align-items:center;gap:18px;padding:6px 0 22px;min-width:0}
 .logo{width:62px;flex:none}
@@ -261,6 +251,9 @@ h1{font-family:var(--font-display);font-weight:400;font-size:clamp(2.4rem,7vw,3.
 .snd:hover{transform:rotate(-8deg) scale(1.06);border-color:var(--chalk)}
 .snd svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .snd .off{display:none}
+.thm .sun{display:none}
+:root[data-theme="dark"] .thm .sun{display:block}
+:root[data-theme="dark"] .thm .moon{display:none}
 #snd[aria-pressed="false"] .on{display:none}
 #snd[aria-pressed="false"] .off{display:block}
 #snd[aria-pressed="false"]{color:var(--ink2)}
@@ -405,7 +398,7 @@ textarea.field.short{min-height:64px}
 .endnote{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:46px;color:var(--ink2);font-size:13px}
 .endnote .jelly{width:24px}
 
-@media (max-width:640px){.drifter.sm,.swimmer.sm{display:none}.top{gap:14px}.logo{width:52px}.sortsel{flex:1 1 140px}}
+@media (max-width:640px){.drifter.sm{display:none}.top{gap:14px}.logo{width:52px}.sortsel{flex:1 1 140px}}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important}
   .bub{top:var(--t);opacity:.6}
@@ -426,7 +419,6 @@ textarea.field.short{min-height:64px}
   <div id="stars"></div>
   <div id="bubs"></div>
   <div id="drifters"></div>
-  <div id="swimmers"></div>
   <div class="floor">
     <svg class="wv w1" viewBox="0 0 2400 150" preserveAspectRatio="none"><path class="f" d="M0 70Q150 30 300 70T600 70T900 70T1200 70T1500 70T1800 70T2100 70T2400 70V150H0Z"/><path class="ln" d="M0 70Q150 30 300 70T600 70T900 70T1200 70T1500 70T1800 70T2100 70T2400 70"/></svg>
     <svg class="wv w2" viewBox="0 0 2400 150" preserveAspectRatio="none"><path class="f" d="M0 60Q200 100 400 60T800 60T1200 60T1600 60T2000 60T2400 60V150H0Z"/><path class="ln" d="M0 60Q200 100 400 60T800 60T1200 60T1600 60T2000 60T2400 60"/></svg>
@@ -448,6 +440,10 @@ textarea.field.short{min-height:64px}
       <button class="snd" id="snd" type="button" data-snd="none" aria-pressed="true" aria-label="Âm thanh khi bấm" title="Bật hoặc tắt âm thanh">
       <svg class="on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z"/><path d="M15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11"/></svg>
       <svg class="off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
+    </button>
+    <button class="snd thm" id="thm" type="button" data-snd="soft" aria-label="Đổi giao diện sáng/tối" title="Đổi giao diện sáng/tối">
+      <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg>
+      <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 019.5 4a8.5 8.5 0 1010.5 10.5z"/></svg>
     </button>
     </div>
   </header>
@@ -602,6 +598,14 @@ function setSound(on){
   try{ localStorage.setItem('besua:snd',on?'on':'off'); }catch(e){}
 }
 
+/* ---------- theme (light / dark switch inside the page) ---------- */
+function setTheme(t){
+  document.documentElement.setAttribute('data-theme',t);
+  var m=document.getElementById('tc'); if(m) m.setAttribute('content',t==='light'?'#cfe3f4':'#1a2c4d');
+  var b=$('#thm'); if(b) b.setAttribute('aria-pressed',String(t==='dark'));
+  try{ localStorage.setItem('besua:theme',t); }catch(e){}
+}
+
 /* ---------- scene ---------- */
 var REDUCE=false; try{ REDUCE=window.matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
 function prng(seed){ var a=seed>>>0; return function(){ a=(a+0x6D2B79F5)|0; var t=Math.imul(a^(a>>>15),1|a); t=(t+Math.imul(t^(t>>>7),61|t))^t; return ((t^(t>>>14))>>>0)/4294967296; }; }
@@ -644,28 +648,6 @@ function jellyDetailSVG(seed){
     '<path class="dgl" d="M34 74C34 46 58 26 86 22C68 32 54 48 50 78Z"/><circle class="dgl" cx="70" cy="30" r="2.4"/>'+
     '<path class="ded" d="'+BELL_D+'"/></g></svg>';
 }
-function fishSVG(){
-  return '<svg viewBox="0 0 64 40" aria-hidden="true" focusable="false"><g class="tail"><path class="fb" d="M46 20L61 8C58 16 58 24 61 32Z"/></g>'+
-    '<path class="fb" d="M24 9C28 2 36 2 38 9Z"/><ellipse class="fb" cx="27" cy="20" rx="21" ry="13"/><path class="fl" d="M32 13C36 18 36 23 32 28"/>'+
-    '<circle class="eye" cx="15" cy="17" r="2.3"/><circle class="spark" cx="15.8" cy="16.2" r=".8"/><ellipse class="blush" cx="14" cy="24" rx="3.2" ry="2"/>'+
-    '<path class="fl" d="M8 21C10 23.5 12 23.5 13.5 22.5"/></svg>';
-}
-function pufferSVG(){
-  var sp='', i;
-  for(i=0;i<14;i++){ var a=i/14*Math.PI*2; sp+='<path class="fl" d="M'+(34+Math.cos(a)*24).toFixed(1)+' '+(32+Math.sin(a)*24).toFixed(1)+'L'+(34+Math.cos(a)*29).toFixed(1)+' '+(32+Math.sin(a)*29).toFixed(1)+'"/>'; }
-  return '<svg viewBox="0 0 80 66" aria-hidden="true" focusable="false"><g class="tail"><path class="fb" d="M56 32L74 22C72 29 72 35 74 42Z"/></g>'+
-    '<g class="puff">'+sp+'<circle class="fb" cx="34" cy="32" r="24"/><ellipse class="belly" cx="32" cy="43" rx="15" ry="8"/>'+
-    '<path class="fb" d="M46 34C53 30 57 37 51 44Z"/><circle class="eye" cx="22" cy="26" r="3.4"/><circle class="spark" cx="23.3" cy="24.9" r="1.2"/>'+
-    '<ellipse class="blush" cx="18" cy="37" rx="4" ry="2.4"/><path class="fl" d="M11 33C13 36 16 36 18 34"/></g></svg>';
-}
-function turtleSVG(){
-  return '<svg viewBox="0 0 100 62" aria-hidden="true" focusable="false"><g class="flap"><path class="fb" d="M62 42C70 54 60 58 50 50Z"/></g>'+
-    '<path class="fb" d="M78 40C86 43 92 41 95 45C89 49 81 47 77 43Z"/><path class="fb" d="M22 40C22 16 62 10 78 32C80 36 80 38 78 41L22 41Z"/>'+
-    '<path class="fl" d="M36 40C36 27 47 21 58 24M52 40C52 31 61 27 70 30M30 32C40 30 46 32 50 38"/>'+
-    '<path class="fb" d="M22 41H78C74 48 30 48 22 41Z"/><ellipse class="fb" cx="14" cy="39" rx="11" ry="9"/>'+
-    '<circle class="eye" cx="10" cy="36" r="2.1"/><circle class="spark" cx="10.7" cy="35.3" r=".7"/><ellipse class="blush" cx="14" cy="43" rx="3" ry="1.8"/>'+
-    '<path class="fl" d="M6 42C9 45 13 45 15 43"/><g class="flap"><path class="fb" d="M32 43C24 56 34 60 46 50Z"/></g></svg>';
-}
 /* swim in a loose loop (ellipse with jitter), tilting a little toward where it is heading */
 function loopPath(el,rx,ry,dur,ph,dirn){
   var n=9, pts=[], kf=[], i, rr=Math.random;
@@ -677,31 +659,6 @@ function loopPath(el,rx,ry,dur,ph,dirn){
   }
   kf[kf.length-1]=kf[0];
   try{ el.animate(kf,{duration:dur*1000,iterations:Infinity,easing:'ease-in-out'}); }catch(e){}
-}
-function crossScreen(el,dir,dur,wob){
-  var n=8, kf=[], i, ph=Math.random()*6;
-  for(i=0;i<=n;i++){
-    var t=i/n, x=dir>0?(-30+t*160):(130-t*160), y=Math.sin(t*Math.PI*3+ph)*wob;
-    kf.push({transform:'translate('+x.toFixed(1)+'vw,'+y.toFixed(1)+'px)'});
-  }
-  try{ el.animate(kf,{duration:dur*1000,iterations:Infinity,easing:'linear',delay:-Math.random()*dur*1000}); }catch(e){}
-}
-function swimmer(s){
-  var wide=(s.k==='school')?s.w*2.6:s.w;
-  var el=h('div',{class:'swimmer'+(s.sm?' sm':''),style:'--y:'+s.y+';--w:'+wide+'px'});
-  var flip=h('div',{class:'flip'+(s.dir>0?' r':'')}), i;
-  if(s.k==='school'){
-    flip.style.position='relative'; flip.style.height=Math.round(s.w*1.7)+'px';
-    for(i=0;i<s.n;i++){
-      var f=h('div',{class:'cr fishw',style:'position:absolute;left:'+(Math.random()*62).toFixed(0)+'%;top:'+(Math.random()*66).toFixed(0)+'%;width:'+s.w+'px;--h:'+s.hu[i%s.hu.length]+';--d:-'+(Math.random()*2).toFixed(1)+'s'});
-      f.innerHTML=fishSVG(); flip.append(f);
-    }
-  } else {
-    var c=h('div',{class:'cr',style:'--h:'+s.hu[0]+';--d:0s'});
-    c.innerHTML=(s.k==='puffer')?pufferSVG():(s.k==='turtle')?turtleSVG():fishSVG();
-    flip.append(c);
-  }
-  el.append(flip); return el;
 }
 function buildScene(){
   var r=function(a,b){return a+Math.random()*(b-a);}, i, narrow=false;
@@ -723,11 +680,8 @@ function buildScene(){
   var J=[
     {w:270,x:'6%',y:'10%',hu:196,o:.82,rx:9,ry:7,dur:90,seed:11},
     {w:200,x:'70%',y:'6%',hu:206,o:.78,rx:12,ry:8,dur:80,seed:23},
-    {w:150,x:'40%',y:'36%',hu:188,o:.55,rx:16,ry:9,dur:100,seed:37,sm:1},
-    {w:120,x:'86%',y:'46%',hu:214,o:.5,rx:8,ry:10,dur:70,seed:41,sm:1},
-    {w:175,x:'18%',y:'50%',hu:200,o:.62,rx:14,ry:8,dur:95,seed:53},
-    {w:95,x:'58%',y:'62%',hu:192,o:.42,rx:12,ry:7,dur:75,seed:67,sm:1},
-    {w:130,x:'30%',y:'0%',hu:210,o:.5,rx:10,ry:6,dur:85,seed:71,sm:1}
+    {w:150,x:'40%',y:'40%',hu:188,o:.55,rx:16,ry:9,dur:100,seed:37,sm:1},
+    {w:175,x:'18%',y:'52%',hu:200,o:.62,rx:14,ry:8,dur:95,seed:53}
   ];
   var host=$('#drifters');
   J.forEach(function(d,n){
@@ -736,19 +690,6 @@ function buildScene(){
     var j=h('div',{class:'jelly',style:'--h:'+d.hu+';--d:-'+(n*0.9).toFixed(1)+'s'});
     j.innerHTML=jellyDetailSVG(d.seed); el.append(j); host.append(el);
     if(!REDUCE) loopPath(el,d.rx,d.ry,d.dur,r(0,6.28),n%2?1:-1);
-  });
-  var S=[
-    {k:'school',n:5,hu:[190,200,205,48,175],w:44,y:'28%',dur:62,dir:1,wob:14},
-    {k:'school',n:4,hu:[200,185,48,170],w:38,y:'62%',dur:78,dir:-1,wob:12},
-    {k:'puffer',hu:[48],w:68,y:'44%',dur:110,dir:-1,wob:18},
-    {k:'turtle',hu:[160],w:100,y:'74%',dur:140,dir:1,wob:20,sm:1},
-    {k:'fish',hu:[205],w:42,y:'84%',dur:52,dir:1,wob:10,sm:1}
-  ];
-  var sw=$('#swimmers');
-  S.forEach(function(d){
-    if(narrow&&d.sm) return;
-    var el=swimmer(d); sw.append(el);
-    if(REDUCE) el.style.left=r(5,75).toFixed(0)+'%'; else crossScreen(el,d.dir,d.dur,d.wob);
   });
   $('#logo').append(jellyEl(208,'','0s','side'));
   $('#endnote').prepend(jellyEl(212,'','0s','crop'));
@@ -797,8 +738,8 @@ function renderChrome(){
   var n=$('#notice'), msg='';
   if(state.local) msg=state.localMsg||'Đang lưu tạm trong trình duyệt này, chưa đồng bộ giữa các thiết bị. Mở trang bằng tài khoản Claude của bạn để lưu vào kho chung.';
   else if(state.errMsg) msg=state.errMsg;
-  //else if(state.slow && !(state.got.characters && state.got.personas)) msg='Chưa kết nối được kho dữ liệu. Nếu đang mất mạng, trang sẽ tự cập nhật khi có lại.';
-  //else if(state.stale) msg='Dữ liệu có thể chưa mới nhất, đang chờ kho phản hồi.';
+  else if(state.slow && !(state.got.characters && state.got.personas)) msg='Chưa kết nối được kho dữ liệu. Nếu đang mất mạng, trang sẽ tự cập nhật khi có lại.';
+  else if(state.stale) msg='Dữ liệu có thể chưa mới nhất, đang chờ kho phản hồi.';
   n.textContent=msg; n.hidden=!msg;
 }
 function sampleCard(){
@@ -959,7 +900,8 @@ function openReader(c){
   scrim.addEventListener('mousedown',function(e){ if(e.target===scrim) closeSheet(); },{once:true});
   scrim.append(box); scrim.hidden=false;
   document.addEventListener('keydown',onKey);
-  var cb=box.querySelector('.foot .btn.line'); if(cb) cb.focus();
+  var cb=box.querySelector('.foot .btn.line'); if(cb) focusKeep(cb);
+  sheetTop();
 }
 
 /* ---------- render: personas ---------- */
@@ -1083,7 +1025,9 @@ function commit(promise,okMsg){
 
 /* ---------- sheet (forms) ---------- */
 var lastFocus=null;
-function closeSheet(){ var s=$('#scrim'); s.hidden=true; s.textContent=''; document.removeEventListener('keydown',onKey); if(lastFocus&&lastFocus.focus) lastFocus.focus(); }
+function focusKeep(el){ if(!el) return; try{ el.focus({preventScroll:true}); }catch(e){ el.focus(); } }
+function sheetTop(){ var sc=$('#scrim'); sc.scrollTop=0; requestAnimationFrame(function(){ sc.scrollTop=0; }); }
+function closeSheet(){ var s=$('#scrim'); s.hidden=true; s.textContent=''; document.removeEventListener('keydown',onKey); if(lastFocus&&lastFocus.focus) focusKeep(lastFocus); }
 function onKey(e){ if(e.key==='Escape') closeSheet(); }
 function mountSheet(box,focusSel){
   lastFocus=document.activeElement;
@@ -1091,7 +1035,8 @@ function mountSheet(box,focusSel){
   scrim.addEventListener('mousedown',function(e){ if(e.target===scrim) closeSheet(); },{once:true});
   scrim.append(box); scrim.hidden=false;
   document.addEventListener('keydown',onKey);
-  var f=focusSel&&box.querySelector(focusSel); if(f) f.focus();
+  var f=focusSel&&box.querySelector(focusSel); if(f) focusKeep(f);
+  sheetTop();
 }
 function extrasField(initial){
   var box=h('div',{class:'extras'}), list=h('div',{class:'extras-list'});
@@ -1161,7 +1106,8 @@ function openSheet(title,fields,values,onSave){
   scrim.addEventListener('mousedown',function(e){ if(e.target===scrim) closeSheet(); },{once:true});
   scrim.append(form); scrim.hidden=false;
   document.addEventListener('keydown',onKey);
-  var first=form.querySelector('input,textarea,select'); if(first) first.focus();
+  var first=form.querySelector('input,textarea,select'); if(first) focusKeep(first);
+  sheetTop();
 }
 
 function openCharForm(c){
@@ -1247,6 +1193,8 @@ function bind(){
   $('#sort').addEventListener('change',function(e){ state.sort=e.target.value; renderChars(); });
   $('#snd').addEventListener('click',function(){ setSound(!snd.on); if(snd.on) play('star'); });
   setSound(snd.on);
+  $('#thm').setAttribute('aria-pressed',String(document.documentElement.getAttribute('data-theme')==='dark'));
+  $('#thm').addEventListener('click',function(){ setTheme(document.documentElement.getAttribute('data-theme')==='light'?'dark':'light'); });
   window.addEventListener('hashchange',function(){ var t=location.hash.slice(1); if(t==='nhan-vat'||t==='ho-so'){ if(t!==state.tab) setTab(t); } });
   /* a sound for every press: capture phase so it plays even if the element is re-rendered */
   document.addEventListener('click',function(e){
@@ -1422,7 +1370,7 @@ async function init(){
     state.store=await connectCloud(key); state.local=false; state.canWrite=true;
     renderAll(); subscribe();
   }catch(e){
-    useLocal('Không tải được Firebase nên dữ liệu đang lưu tạm trong trình duyệt này. Kiểm tra mạng, hoặc đổi số phiên bản FB_VER trong file (xem HUONG-DAN.md).');
+    useLocal('Không tải được  nên dữ liệu đang lưu tạm trong trình duyệt này. Kiểm tra mạng, hoặc đổi số phiên bản FB_VER trong file (xem HUONG-DAN.md).');
   }
 }
 init();
