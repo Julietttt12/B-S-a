@@ -535,6 +535,7 @@ function jellyEl(hh,cls,delay,kind){
 var STARS=['M12 2.5L14.5 9.2L21.6 9.6L16 14.1L17.9 21L12 17L6.2 21.2L8 14.2L2.4 9.5L9.6 9.1Z','M12 2L14.8 8.8L22 9.5L16.4 14.3L18.4 21.6L12 17.5L5.6 21.3L7.5 14.2L2 9.2L9.3 8.9Z','M11.6 2.8L14.2 9.4L21.4 9.2L15.9 13.9L18.3 21.2L11.9 17.2L6 21.6L7.9 14L2.6 9.8L9.2 9Z'];
 function starSVG(i){ return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+STARS[i%3]+'"/></svg>'; }
 var STAR_ICON='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+STARS[0]+'"/></svg>';
+var USR='<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="7" r="3.2"/><path d="M3.8 16.5c.8-3.2 3.3-4.7 6.2-4.7s5.4 1.5 6.2 4.7"/></svg>';
 var CAL='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3.5v2.5M15 3.5v2.5M3 8.5h14M4.5 5h11a1.5 1.5 0 011.5 1.5v9a1.5 1.5 0 01-1.5 1.5h-11A1.5 1.5 0 013 15.5v-9A1.5 1.5 0 014.5 5z"/></svg>';
 var WAVE='<svg class="wave" viewBox="0 0 360 8" preserveAspectRatio="none" aria-hidden="true"><path d="M0 4Q10 0 20 4T40 4T60 4T80 4T100 4T120 4T140 4T160 4T180 4T200 4T220 4T240 4T260 4T280 4T300 4T320 4T340 4T360 4"/></svg>';
 
@@ -794,7 +795,7 @@ function renderChars(){
     if(state.st && stOf(c)!==state.st) return false;
     if(state.tag && !(c.tags||[]).some(function(t){return String(t).toLowerCase()===state.tag;})) return false;
     if(!q) return true;
-    var hay=[c.name,(c.tags||[]).join(' '),c.info,c.plot,c.note].join(' ').toLowerCase();
+    var hay=[c.name,(c.tags||[]).join(' '),c.info,c.plot,c.note,c.acct].join(' ').toLowerCase();
     return hay.indexOf(q)!==-1;
   }).sort(cmp);
   var grid=$('#chargrid'), empty=$('#charempty');
@@ -849,6 +850,7 @@ function charCard(c){
     p?h('div',{class:'usedby'}, 'Hồ sơ dùng:', h('button',{class:'chip who',type:'button',text:p.label||'(hồ sơ)',onclick:function(){ goPersona(p.id); }})):null,
     h('div',{class:'when'}, html(CAL), h('span',{text:whenTxt}),
       h('button',{class:'ghost writer',type:'button','data-snd':'chime',text:'Vừa chơi',title:'Ghi ngày chơi là hôm nay',onclick:function(){ patchChar(c,{lastPlayed:todayStr()},'Đã ghi: chơi hôm nay'); }})),
+    (c.acct&&c.acct.trim())?h('div',{class:'when acct'}, html(USR), h('span',{text:'Tài khoản gần nhất: '+c.acct.trim()})):null,
     html(WAVE),
     h('div',{class:'links'}, h('button',{class:'btn soft',type:'button',text:'Đọc plot',onclick:function(){ openReader(c); }}), linkBtn('GGAI',c.ggai,'primary')),
     c.note?h('p',{class:'note',text:c.note}):null,
@@ -884,7 +886,8 @@ function openReader(c){
     h('div',{class:'rhead'}, h('div',{class:'ico'},jellyEl(hue(c.name||c.id),'','0s','crop')), h('h2',{text:c.name||'(chưa đặt tên)'})),
     h('div',{class:'meta'},
       h('span',{class:'pill ro','data-st':st},h('span',{class:'dot'}),stLabel(st)),
-      lp?h('span',{text:'Chơi lần cuối: '+fmtD(lp)+(ago(lp)?' · '+ago(lp):'')}):null),
+      lp?h('span',{text:'Chơi lần cuối: '+fmtD(lp)+(ago(lp)?' · '+ago(lp):'')}):null,
+      (c.acct&&c.acct.trim())?h('span',{text:'Tài khoản: '+c.acct.trim()}):null),
     (c.tags&&c.tags.length)?h('div',{class:'tags'},c.tags.map(function(t){return h('span',{class:'chip',text:'#'+t});})):null,
     html(WAVE),
     sec('Thông tin nhân vật',(c.info||'').trim()),
@@ -1114,11 +1117,12 @@ function openCharForm(c){
   if(!state.store||!state.canWrite) return;
   var personaOpts=[{value:'',label:'Không gắn hồ sơ'}].concat(state.personas.slice().sort(function(a,b){return (a.label||'').localeCompare(b.label||'','vi');}).map(function(p){return {value:p.id,label:p.label||'(chưa đặt tên)'};}));
   var statusOpts=STATUS.map(function(s){return {value:s[0],label:s[1]};});
-  var vals=c?{name:c.name,tags:(c.tags||[]).join(', '),status:stOf(c),lastPlayed:c.lastPlayed,info:c.info,plot:c.plot,ggai:c.ggai,personaId:c.personaId,note:c.note}:{status:'want'};
+  var vals=c?{name:c.name,tags:(c.tags||[]).join(', '),status:stOf(c),lastPlayed:c.lastPlayed,acct:c.acct,info:c.info,plot:c.plot,ggai:c.ggai,personaId:c.personaId,note:c.note}:{status:'want'};
   openSheet(c?'Sửa nhân vật':'Thêm nhân vật',[
     {key:'name',label:'Tên nhân vật',required:true,placeholder:'Ví dụ: Tên nhân vật'},
     {key:'status',label:'Trạng thái',type:'select',options:statusOpts},
     {key:'lastPlayed',label:'Ngày chơi gần nhất',type:'date',hint:'Để trống nếu chưa chơi. Trên thẻ có nút "Vừa chơi" để ghi nhanh ngày hôm nay.'},
+    {key:'acct',label:'Tài khoản chơi gần nhất',placeholder:'Ví dụ: acc chính, mail phụ 2, tên acc…',hint:'Ghi lại lần chơi gần nhất dùng tài khoản nào để khỏi quên.'},
     {key:'tags',label:'Tag',type:'tags',placeholder:'slow burn, học đường, angst',hint:'Cách nhau bằng dấu phẩy.'},
     {key:'info',label:'Thông tin nhân vật',type:'textarea',tall:true,placeholder:'Tuổi, ngoại hình, tính cách, quan hệ, điều cần biết trước khi chơi…'},
     {key:'plot',label:'Plot',type:'textarea',tall:true,placeholder:'Viết hoặc dán plot vào đây. Xuống dòng được giữ nguyên khi đọc.'},
@@ -1130,7 +1134,7 @@ function openCharForm(c){
     var ggai='';
     if(v.ggai.trim()){ ggai=safeUrl(v.ggai); if(!ggai) return 'Link GGAI chưa hợp lệ. Link phải bắt đầu bằng http hoặc https.'; }
     var lp=parseD(v.lastPlayed)?v.lastPlayed:'';
-    var data={name:name,status:v.status||'want',lastPlayed:lp,fav:c?!!c.fav:false,tags:splitTags(v.tags),info:v.info.trim(),plot:v.plot.trim(),ggai:ggai,personaId:v.personaId||'',note:v.note.trim(),createdAt:c&&c.createdAt?c.createdAt:Date.now()};
+    var data={name:name,status:v.status||'want',lastPlayed:lp,acct:(v.acct||'').trim().slice(0,200),fav:c?!!c.fav:false,tags:splitTags(v.tags),info:v.info.trim(),plot:v.plot.trim(),ggai:ggai,personaId:v.personaId||'',note:v.note.trim(),createdAt:c&&c.createdAt?c.createdAt:Date.now()};
     var id=c?c.id:state.store.newId(CHAR);
     return commit(state.store.save(CHAR,id,data),c?'Đã lưu thay đổi':'Đã thêm nhân vật');
   });
@@ -1261,7 +1265,7 @@ function useLocal(msg){ state.store=localStore(); state.local=true; state.canWri
 /* ---------- standalone: backup / import ---------- */
 function str(v,n){ return typeof v==='string'?v.slice(0,n||50000):''; }
 function cleanChar(d){
-  return {name:str(d.name,300),status:stOf({status:d.status}),fav:!!d.fav,lastPlayed:parseD(d.lastPlayed)?d.lastPlayed:'',
+  return {name:str(d.name,300),status:stOf({status:d.status}),fav:!!d.fav,lastPlayed:parseD(d.lastPlayed)?d.lastPlayed:'',acct:str(d.acct,200).trim(),
     tags:Array.isArray(d.tags)?d.tags.map(function(t){return str(t,60).trim();}).filter(Boolean).slice(0,50):[],
     info:str(d.info),plot:str(d.plot),ggai:safeUrl(str(d.ggai,2000)),personaId:str(d.personaId,80),note:str(d.note),
     createdAt:typeof d.createdAt==='number'?d.createdAt:Date.now()};
@@ -1370,7 +1374,7 @@ async function init(){
     state.store=await connectCloud(key); state.local=false; state.canWrite=true;
     renderAll(); subscribe();
   }catch(e){
-    useLocal('Không tải được  nên dữ liệu đang lưu tạm trong trình duyệt này. Kiểm tra mạng, hoặc đổi số phiên bản FB_VER trong file (xem HUONG-DAN.md).');
+    useLocal('Không tải được Firebase nên dữ liệu đang lưu tạm trong trình duyệt này. Kiểm tra mạng, hoặc đổi số phiên bản FB_VER trong file (xem HUONG-DAN.md).');
   }
 }
 init();
