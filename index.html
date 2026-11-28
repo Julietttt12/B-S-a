@@ -451,6 +451,7 @@ textarea.field.short{min-height:64px}
   <div class="tabs" role="tablist" aria-label="Chọn mục">
     <button class="tab" role="tab" id="tab-nhan-vat" data-snd="soft" aria-selected="true" aria-controls="view-chars" type="button">Nhân vật <span class="n" id="n-chars">0</span></button>
     <button class="tab" role="tab" id="tab-ho-so" data-snd="soft" aria-selected="false" aria-controls="view-personas" type="button">Hồ sơ user <span class="n" id="n-personas">0</span></button>
+    <button class="tab" role="tab" id="tab-open-world" data-snd="soft" aria-selected="false" aria-controls="view-ow" type="button">Open world <span class="n" id="n-ow">0</span></button>
   </div>
 
   <div class="notice" id="notice" hidden role="status"></div>
@@ -483,6 +484,27 @@ textarea.field.short{min-height:64px}
     </div>
     <div class="grid" id="pgrid"></div>
     <div id="pempty"></div>
+  </section>
+
+  <section id="view-ow" role="tabpanel" aria-labelledby="tab-open-world" hidden>
+    <div class="toolbar">
+      <div class="grow">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input type="search" id="owq" placeholder="Tìm theo tên, tag, thông tin hoặc tài khoản…" aria-label="Tìm open world" autocomplete="off">
+      </div>
+      <select class="field sortsel" id="owsort" aria-label="Sắp xếp open world">
+        <option value="new">Mới thêm</option>
+        <option value="played">Chơi gần đây</option>
+        <option value="name">Tên A đến Z</option>
+      </select>
+      <button class="btn primary writer" id="add-ow" type="button" disabled>+ Thêm open world</button>
+    </div>
+    <div class="filters">
+      <div class="fbar" id="owstatus" role="group" aria-label="Lọc open world theo trạng thái"></div>
+      <div class="fbar" id="owtagbar" role="group" aria-label="Lọc open world theo tag"></div>
+    </div>
+    <div class="grid" id="owgrid"></div>
+    <div id="owempty"></div>
   </section>
 
   <div class="endnote" id="endnote"><span>Link nào cũng có chỗ để trôi về</span></div>
@@ -710,8 +732,8 @@ function dbStore(db){
   };
 }
 function localStore(){
-  var mem={characters:{},personas:{}}, subs={characters:[],personas:[]};
-  ['characters','personas'].forEach(function(n){ try{ var raw=localStorage.getItem('besua:'+n); if(raw) mem[n]=JSON.parse(raw)||{}; }catch(e){} });
+  var mem={characters:{},personas:{},openworlds:{}}, subs={characters:[],personas:[],openworlds:[]};
+  ['characters','personas','openworlds'].forEach(function(n){ try{ var raw=localStorage.getItem('besua:'+n); if(raw) mem[n]=JSON.parse(raw)||{}; }catch(e){} });
   function list(n){ return Object.keys(mem[n]).map(function(id){ var o=Object.assign({},mem[n][id]); o.id=id; return o; }); }
   function emit(n){ try{ localStorage.setItem('besua:'+n,JSON.stringify(mem[n])); }catch(e){} subs[n].forEach(function(cb){ cb(list(n),false); }); }
   return {
@@ -725,8 +747,8 @@ function localStore(){
 /* ---------- state ---------- */
 var STATUS=[['want','Muốn chơi'],['playing','Đang chơi'],['paused','Tạm dừng'],['done','Đã xong']];
 function stOf(c){ for(var i=0;i<STATUS.length;i++) if(STATUS[i][0]===c.status) return c.status; return 'want'; }
-var state={chars:[],personas:[],tab:'nhan-vat',q:'',tag:'',st:'',fav:false,sort:'new',localMsg:'',store:null,local:false,canWrite:false,got:{characters:false,personas:false},slow:false,stale:false};
-var CHAR='characters', PERS='personas';
+var state={chars:[],personas:[],ows:[],tab:'nhan-vat',q:'',tag:'',st:'',fav:false,sort:'new',owq:'',owtag:'',owst:'',owfav:false,owsort:'new',localMsg:'',store:null,local:false,canWrite:false,got:{characters:false,personas:false,openworlds:false},slow:false,stale:false};
+var CHAR='characters', PERS='personas', OW='openworlds';
 function personaById(id){ for(var i=0;i<state.personas.length;i++) if(state.personas[i].id===id) return state.personas[i]; return null; }
 
 /* ---------- render: shared ---------- */
@@ -734,8 +756,9 @@ function renderChrome(){
   document.body.classList.toggle('readonly',!state.canWrite);
   $('#n-chars').textContent=state.chars.length;
   $('#n-personas').textContent=state.personas.length;
+  $('#n-ow').textContent=state.ows.length;
   var ready=!!state.store && state.canWrite;
-  $('#add-char').disabled=!ready; $('#add-persona').disabled=!ready;
+  $('#add-char').disabled=!ready; $('#add-persona').disabled=!ready; $('#add-ow').disabled=!ready;
   var n=$('#notice'), msg='';
   if(state.local) msg=state.localMsg||'Đang lưu tạm trong trình duyệt này, chưa đồng bộ giữa các thiết bị. Mở trang bằng tài khoản Claude của bạn để lưu vào kho chung.';
   else if(state.errMsg) msg=state.errMsg;
@@ -898,6 +921,129 @@ function openReader(c){
     h('div',{class:'foot'},
       linkBtn('Mở GGAI',c.ggai,'primary'),
       can?h('button',{class:'btn soft',type:'button',text:'Sửa',onclick:function(){ closeSheet(); openCharForm(c); }}):null,
+      h('button',{class:'btn line',type:'button',text:'Đóng',onclick:closeSheet}))
+  );
+  scrim.addEventListener('mousedown',function(e){ if(e.target===scrim) closeSheet(); },{once:true});
+  scrim.append(box); scrim.hidden=false;
+  document.addEventListener('keydown',onKey);
+  var cb=box.querySelector('.foot .btn.line'); if(cb) focusKeep(cb);
+  sheetTop();
+}
+
+/* ---------- render: open world ---------- */
+function owTags(){
+  var map={}, order=[];
+  state.ows.forEach(function(c){ (c.tags||[]).forEach(function(t){ var k=String(t).toLowerCase(); if(!map[k]){ map[k]={label:String(t),n:0}; order.push(k); } map[k].n++; }); });
+  order.sort(function(a,b){ return map[b].n-map[a].n || map[a].label.localeCompare(map[b].label,'vi'); });
+  return order.map(function(k){ return {key:k,label:map[k].label,n:map[k].n}; });
+}
+function renderOWStatusBar(){
+  var bar=$('#owstatus'); bar.textContent='';
+  var cnt={want:0,playing:0,paused:0,done:0}, fav=0;
+  state.ows.forEach(function(c){ cnt[stOf(c)]++; if(c.fav) fav++; });
+  function chip(key,label,n,stKey){
+    return h('button',{class:'chip schip',type:'button','data-st':stKey||null,'aria-pressed':String(state.owst===key&&!state.owfav),onclick:function(){ state.owst=(state.owst===key)?'':key; state.owfav=false; renderOW(); }},
+      stKey?h('span',{class:'dot'}):null, label, h('span',{class:'c',text:String(n)}));
+  }
+  bar.append(chip('','Tất cả',state.ows.length));
+  STATUS.forEach(function(s){ bar.append(chip(s[0],s[1],cnt[s[0]],s[0])); });
+  bar.append(h('button',{class:'chip schip',type:'button','aria-pressed':String(state.owfav),onclick:function(){ state.owfav=!state.owfav; state.owst=''; renderOW(); }}, html(STAR_ICON), 'Yêu thích', h('span',{class:'c',text:String(fav)})));
+}
+function cmpOW(a,b){
+  var f=(b.fav?1:0)-(a.fav?1:0); if(f) return f;
+  if(state.owsort==='played'){ var pa=a.lastPlayed||'', pb=b.lastPlayed||''; if(pa!==pb) return pa<pb?1:-1; }
+  if(state.owsort==='name'){ var n=(a.name||'').localeCompare(b.name||'','vi'); if(n) return n; }
+  return (b.createdAt||0)-(a.createdAt||0);
+}
+function renderOW(){
+  renderOWStatusBar();
+  var tags=owTags(), bar=$('#owtagbar');
+  if(state.owtag && !tags.some(function(t){return t.key===state.owtag;})) state.owtag='';
+  bar.textContent='';
+  tags.forEach(function(t){
+    bar.append(h('button',{class:'chip',type:'button','aria-pressed':String(state.owtag===t.key),text:'#'+t.label+' '+t.n,onclick:function(){ state.owtag=(state.owtag===t.key)?'':t.key; renderOW(); }}));
+  });
+  var q=state.owq.trim().toLowerCase();
+  var list=state.ows.filter(function(c){
+    if(state.owfav && !c.fav) return false;
+    if(state.owst && stOf(c)!==state.owst) return false;
+    if(state.owtag && !(c.tags||[]).some(function(t){return String(t).toLowerCase()===state.owtag;})) return false;
+    if(!q) return true;
+    var hay=[c.name,(c.tags||[]).join(' '),c.info,c.note,c.acct].join(' ').toLowerCase();
+    return hay.indexOf(q)!==-1;
+  }).sort(cmpOW);
+  var grid=$('#owgrid'), empty=$('#owempty');
+  grid.textContent=''; empty.textContent='';
+  list.forEach(function(c){ grid.append(owCard(c)); });
+  if(!list.length){
+    if(!state.ows.length){
+      empty.append(h('div',{class:'empty'},
+        h('div',{},
+          h('h2',{text:'Chưa có open world nào'}),
+          h('p',{text:'Thêm open world đầu tiên: tên, tag, thông tin bối cảnh, link open world, tài khoản và ngày chơi gần nhất. Bấm \"Đọc\" trên thẻ để xem lại bất cứ lúc nào.'}),
+          h('button',{class:'btn primary writer',type:'button',disabled:!(state.store&&state.canWrite),onclick:function(){ openOWForm(null); },text:'+ Thêm open world đầu tiên'})
+        )
+      ));
+    } else {
+      empty.append(h('p',{style:'color:var(--ink2)',text:'Không có open world nào khớp với bộ lọc.'}));
+    }
+  }
+}
+function patchOW(c,patch,msg){
+  var d=Object.assign({},c,patch); delete d.id;
+  return commit(state.store.save(OW,c.id,d),msg).then(function(ok){ if(!ok) renderOW(); });
+}
+function owCard(c){
+  var p=c.personaId?personaById(c.personaId):null, st=stOf(c), can=state.canWrite&&!!state.store;
+  var sel=h('select',{'aria-label':'Trạng thái của '+(c.name||'open world'),disabled:!can,onchange:function(e){ patchOW(c,{status:e.target.value},'Đã đổi trạng thái'); }},
+    STATUS.map(function(s){ return h('option',{value:s[0],text:s[1],selected:s[0]===st}); }));
+  var lp=parseD(c.lastPlayed)?c.lastPlayed:'';
+  var whenTxt=lp?('Chơi lần cuối: '+fmtD(lp)+(ago(lp)?' · '+ago(lp):'')):'Chưa ghi ngày chơi';
+  var ex=(c.info||'').trim().replace(/\s+/g,' '); if(isUrlOnly(ex)) ex=''; if(ex.length>240) ex=ex.slice(0,240)+'…';
+  return h('article',{class:'card','data-id':c.id},
+    h('div',{class:'head'},
+      h('div',{class:'ico'},jellyEl(hue(c.name||c.id),'','0s','crop')),
+      h('div',{class:'titles'}, h('h3',{text:c.name||'(chưa đặt tên)'}), h('label',{class:'pill'+(can?'':' ro'),'data-st':st},h('span',{class:'dot'}),sel)),
+      h('button',{class:'fav',type:'button','data-snd':'star','aria-pressed':String(!!c.fav),'aria-label':c.fav?'Bỏ yêu thích':'Đánh dấu yêu thích',title:c.fav?'Bỏ yêu thích':'Yêu thích',disabled:!can,onclick:function(){ patchOW(c,{fav:!c.fav},c.fav?'Đã bỏ yêu thích':'Đã thêm vào yêu thích'); }},html(STAR_ICON))
+    ),
+    (c.tags&&c.tags.length)?h('div',{class:'tags'},c.tags.map(function(t){return h('span',{class:'chip',text:'#'+t});})):null,
+    ex?h('p',{class:'req clamp',text:ex}):null,
+    p?h('div',{class:'usedby'}, 'Hồ sơ dùng:', h('button',{class:'chip who',type:'button',text:p.label||'(hồ sơ)',onclick:function(){ goPersona(p.id); }})):null,
+    h('div',{class:'when'}, html(CAL), h('span',{text:whenTxt}),
+      h('button',{class:'ghost writer',type:'button','data-snd':'chime',text:'Vừa chơi',title:'Ghi ngày chơi là hôm nay',onclick:function(){ patchOW(c,{lastPlayed:todayStr()},'Đã ghi: chơi hôm nay'); }})),
+    (c.acct&&c.acct.trim())?h('div',{class:'when acct'}, html(USR), h('span',{text:'Tài khoản gần nhất: '+c.acct.trim()})):null,
+    html(WAVE),
+    h('div',{class:'links'}, h('button',{class:'btn soft',type:'button',text:'Đọc',onclick:function(){ openOWReader(c); }}), linkBtn('Open world',c.link,'primary')),
+    c.note?h('p',{class:'note',text:c.note}):null,
+    h('div',{class:'mini writer'},
+      h('button',{class:'ghost',type:'button',text:'Sửa',onclick:function(){ openOWForm(c); }}),
+      confirmBtn('Xóa',function(){ commit(state.store.remove(OW,c.id),'Đã xóa open world'); })
+    )
+  );
+}
+function openOWReader(c){
+  lastFocus=document.activeElement;
+  var scrim=$('#scrim'); scrim.textContent='';
+  var st=stOf(c), p=c.personaId?personaById(c.personaId):null, can=state.canWrite&&!!state.store;
+  var lp=parseD(c.lastPlayed)?c.lastPlayed:'';
+  function sec(title,text){
+    return h('section',{}, h('h4',{text:title}), text?h('p',{class:'body',text:text}):h('p',{class:'body none',text:'Chưa có nội dung.'}));
+  }
+  var box=h('div',{class:'sheet reader',role:'dialog','aria-modal':'true','aria-label':'Đọc open world '+(c.name||'')},
+    h('div',{class:'rhead'}, h('div',{class:'ico'},jellyEl(hue(c.name||c.id),'','0s','crop')), h('h2',{text:c.name||'(chưa đặt tên)'})),
+    h('div',{class:'meta'},
+      h('span',{class:'pill ro','data-st':st},h('span',{class:'dot'}),stLabel(st)),
+      lp?h('span',{text:'Chơi lần cuối: '+fmtD(lp)+(ago(lp)?' · '+ago(lp):'')}):null,
+      (c.acct&&c.acct.trim())?h('span',{text:'Tài khoản: '+c.acct.trim()}):null),
+    (c.tags&&c.tags.length)?h('div',{class:'tags'},c.tags.map(function(t){return h('span',{class:'chip',text:'#'+t});})):null,
+    html(WAVE),
+    sec('Bối cảnh và thông tin',(c.info||'').trim()),
+    (c.note&&c.note.trim())?sec('Ghi chú',c.note.trim()):null,
+    p?h('div',{class:'usedby'},'Hồ sơ user nên dùng:',h('button',{class:'chip who',type:'button',text:p.label||'(hồ sơ)',onclick:function(){ closeSheet(); goPersona(p.id); }})):null,
+    html(WAVE),
+    h('div',{class:'foot'},
+      linkBtn('Mở Open world',c.link,'primary'),
+      can?h('button',{class:'btn soft',type:'button',text:'Sửa',onclick:function(){ closeSheet(); openOWForm(c); }}):null,
       h('button',{class:'btn line',type:'button',text:'Đóng',onclick:closeSheet}))
   );
   scrim.addEventListener('mousedown',function(e){ if(e.target===scrim) closeSheet(); },{once:true});
@@ -1139,6 +1285,31 @@ function openCharForm(c){
     return commit(state.store.save(CHAR,id,data),c?'Đã lưu thay đổi':'Đã thêm nhân vật');
   });
 }
+function openOWForm(c){
+  if(!state.store||!state.canWrite) return;
+  var personaOpts=[{value:'',label:'Không gắn hồ sơ'}].concat(state.personas.slice().sort(function(a,b){return (a.label||'').localeCompare(b.label||'','vi');}).map(function(p){return {value:p.id,label:p.label||'(chưa đặt tên)'};}));
+  var statusOpts=STATUS.map(function(s){return {value:s[0],label:s[1]};});
+  var vals=c?{name:c.name,tags:(c.tags||[]).join(', '),status:stOf(c),lastPlayed:c.lastPlayed,acct:c.acct,info:c.info,link:c.link,personaId:c.personaId,note:c.note}:{status:'want'};
+  openSheet(c?'Sửa open world':'Thêm open world',[
+    {key:'name',label:'Tên open world',required:true,placeholder:'Ví dụ: Tên thế giới hoặc tên bản open world'},
+    {key:'status',label:'Trạng thái',type:'select',options:statusOpts},
+    {key:'lastPlayed',label:'Ngày chơi gần nhất',type:'date',hint:'Để trống nếu chưa chơi. Trên thẻ có nút \"Vừa chơi\" để ghi nhanh ngày hôm nay.'},
+    {key:'acct',label:'Tài khoản chơi gần nhất',placeholder:'Ví dụ: acc chính, mail phụ 2, tên acc…',hint:'Ghi lại lần chơi gần nhất dùng tài khoản nào để khỏi quên.'},
+    {key:'tags',label:'Tag',type:'tags',placeholder:'cổ đại, hiện đại, tu tiên',hint:'Cách nhau bằng dấu phẩy.'},
+    {key:'info',label:'Bối cảnh và thông tin',type:'textarea',tall:true,placeholder:'Bối cảnh, các nhân vật và địa điểm chính, luật chơi, điều cần nhớ trước khi vào…'},
+    {key:'link',label:'Link Open world',placeholder:'https://…'},
+    {key:'personaId',label:'Hồ sơ user nên dùng',type:'select',options:personaOpts,hint:state.personas.length?'':'Chưa có hồ sơ nào. Tạo ở tab Hồ sơ user.'},
+    {key:'note',label:'Ghi chú',type:'textarea',placeholder:'Tiến độ, cảm nhận, nhắc nhở…'}
+  ],vals,function(v){
+    var name=v.name.trim(); if(!name) return 'Cần nhập tên open world.';
+    var link='';
+    if(v.link.trim()){ link=safeUrl(v.link); if(!link) return 'Link Open world chưa hợp lệ. Link phải bắt đầu bằng http hoặc https.'; }
+    var lp=parseD(v.lastPlayed)?v.lastPlayed:'';
+    var data={name:name,status:v.status||'want',lastPlayed:lp,acct:(v.acct||'').trim().slice(0,200),fav:c?!!c.fav:false,tags:splitTags(v.tags),info:v.info.trim(),link:link,personaId:v.personaId||'',note:v.note.trim(),createdAt:c&&c.createdAt?c.createdAt:Date.now()};
+    var id=c?c.id:state.store.newId(OW);
+    return commit(state.store.save(OW,id,data),c?'Đã lưu thay đổi':'Đã thêm open world');
+  });
+}
 function openPersonaForm(p){
   if(!state.store||!state.canWrite) return;
   var vals=Object.assign({},p||{});
@@ -1178,28 +1349,33 @@ function openPersonaForm(p){
 
 /* ---------- tabs ---------- */
 function setTab(t){
-  state.tab=(t==='ho-so')?'ho-so':'nhan-vat';
-  var chars=state.tab==='nhan-vat';
-  $('#view-chars').hidden=!chars; $('#view-personas').hidden=chars;
-  $('#tab-nhan-vat').setAttribute('aria-selected',String(chars));
-  $('#tab-ho-so').setAttribute('aria-selected',String(!chars));
+  state.tab=(t==='ho-so'||t==='open-world')?t:'nhan-vat';
+  var map={'nhan-vat':['#view-chars','#tab-nhan-vat'],'ho-so':['#view-personas','#tab-ho-so'],'open-world':['#view-ow','#tab-open-world']};
+  Object.keys(map).forEach(function(k){
+    $(map[k][0]).hidden=(k!==state.tab);
+    $(map[k][1]).setAttribute('aria-selected',String(k===state.tab));
+  });
   try{ if(location.hash.slice(1)!==state.tab) location.hash=state.tab; }catch(e){}
 }
-function renderAll(){ renderChrome(); renderChars(); renderPersonas(); }
+function renderAll(){ renderChrome(); renderChars(); renderPersonas(); renderOW(); }
 
 /* ---------- boot ---------- */
 function bind(){
   $('#tab-nhan-vat').addEventListener('click',function(){ setTab('nhan-vat'); });
   $('#tab-ho-so').addEventListener('click',function(){ setTab('ho-so'); });
+  $('#tab-open-world').addEventListener('click',function(){ setTab('open-world'); });
   $('#add-char').addEventListener('click',function(){ openCharForm(null); });
   $('#add-persona').addEventListener('click',function(){ openPersonaForm(null); });
+  $('#add-ow').addEventListener('click',function(){ openOWForm(null); });
+  $('#owq').addEventListener('input',function(e){ state.owq=e.target.value; renderOW(); });
+  $('#owsort').addEventListener('change',function(e){ state.owsort=e.target.value; renderOW(); });
   $('#q').addEventListener('input',function(e){ state.q=e.target.value; renderChars(); });
   $('#sort').addEventListener('change',function(e){ state.sort=e.target.value; renderChars(); });
   $('#snd').addEventListener('click',function(){ setSound(!snd.on); if(snd.on) play('star'); });
   setSound(snd.on);
   $('#thm').setAttribute('aria-pressed',String(document.documentElement.getAttribute('data-theme')==='dark'));
   $('#thm').addEventListener('click',function(){ setTheme(document.documentElement.getAttribute('data-theme')==='light'?'dark':'light'); });
-  window.addEventListener('hashchange',function(){ var t=location.hash.slice(1); if(t==='nhan-vat'||t==='ho-so'){ if(t!==state.tab) setTab(t); } });
+  window.addEventListener('hashchange',function(){ var t=location.hash.slice(1); if(t==='nhan-vat'||t==='ho-so'||t==='open-world'){ if(t!==state.tab) setTab(t); } });
   /* a sound for every press: capture phase so it plays even if the element is re-rendered */
   document.addEventListener('click',function(e){
     var el=e.target.closest&&e.target.closest('button,a[href],.tab');
@@ -1209,13 +1385,13 @@ function bind(){
   document.addEventListener('change',function(e){ if(e.target&&e.target.tagName==='SELECT') play('tick'); },true);
 }
 function subscribe(){
-  [[CHAR,'chars'],[PERS,'personas']].forEach(function(pair){
+  [[CHAR,'chars'],[PERS,'personas'],[OW,'ows']].forEach(function(pair){
     state.store.sub(pair[0],function(list,fromCache){
       state[pair[1]]=list;
       if(!fromCache){ state.got[pair[0]]=true; }
-      state.stale=!(state.got.characters&&state.got.personas)&&!state.local;
+      state.stale=!(state.got.characters&&state.got.personas&&state.got.openworlds)&&!state.local;
       renderAll();
-    },function(e){ state.slow=true; if(e&&e.code==='permission-denied') state.errMsg='Firebase từ chối truy cập. Kiểm tra lại phần luật (rules) theo HUONG-DAN.md.'; renderAll(); });
+    },function(e){ state.slow=true; if(e&&e.code==='permission-denied'){ if(pair[0]===OW){ if(!state.errMsg) state.errMsg='Mục Open world chưa lưu được vì luật (rules) Firebase chưa cho phép bộ sưu tập "openworlds". Thêm nó vào rules giống "characters" rồi tải lại trang.'; } else state.errMsg='Firebase từ chối truy cập. Kiểm tra lại phần luật (rules) theo HUONG-DAN.md.'; } renderAll(); });
   });
 }
 /* ---------- standalone: Firebase (no login; the board key is the secret) ---------- */
@@ -1270,6 +1446,12 @@ function cleanChar(d){
     info:str(d.info),plot:str(d.plot),ggai:safeUrl(str(d.ggai,2000)),personaId:str(d.personaId,80),note:str(d.note),
     createdAt:typeof d.createdAt==='number'?d.createdAt:Date.now()};
 }
+function cleanOW(d){
+  return {name:str(d.name,300),status:stOf({status:d.status}),fav:!!d.fav,lastPlayed:parseD(d.lastPlayed)?d.lastPlayed:'',acct:str(d.acct,200).trim(),
+    tags:Array.isArray(d.tags)?d.tags.map(function(t){return str(t,60).trim();}).filter(Boolean).slice(0,50):[],
+    info:str(d.info),link:safeUrl(str(d.link,2000)),personaId:str(d.personaId,80),note:str(d.note),
+    createdAt:typeof d.createdAt==='number'?d.createdAt:Date.now()};
+}
 function cleanPersona(d){
   var o={label:str(d.label,300),createdAt:typeof d.createdAt==='number'?d.createdAt:Date.now()};
   PFIELDS.forEach(function(f){ o[f[0]]=str(d[f[0]]); });
@@ -1278,7 +1460,7 @@ function cleanPersona(d){
   return o;
 }
 function exportData(){
-  var data={app:'be-sua',version:1,exportedAt:new Date().toISOString(),characters:state.chars.slice(),personas:state.personas.slice()};
+  var data={app:'be-sua',version:1,exportedAt:new Date().toISOString(),characters:state.chars.slice(),personas:state.personas.slice(),openworlds:state.ows.slice()};
   var d=new Date(), name='be-sua-sao-luu-'+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'.json';
   var a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
@@ -1291,7 +1473,7 @@ function importData(file){
   fr.onload=function(){
     var data; try{ data=JSON.parse(String(fr.result)); }catch(e){ toast('File không đọc được, cần đúng file sao lưu của Bể Sứa'); return; }
     var jobs=[];
-    [[CHAR,'characters',cleanChar],[PERS,'personas',cleanPersona]].forEach(function(p){
+    [[CHAR,'characters',cleanChar],[PERS,'personas',cleanPersona],[OW,'openworlds',cleanOW]].forEach(function(p){
       var arr=(data&&Array.isArray(data[p[1]]))?data[p[1]]:[];
       arr.forEach(function(it){
         if(!it||typeof it!=='object') return;
@@ -1299,7 +1481,7 @@ function importData(file){
         jobs.push([p[0],id,p[2](it)]);
       });
     });
-    if(!jobs.length){ toast('Không thấy nhân vật hay hồ sơ nào trong file'); return; }
+    if(!jobs.length){ toast('Không thấy nhân vật, hồ sơ hay open world nào trong file'); return; }
     var n=0;
     (function next(){
       if(!jobs.length){ toast('Đã nhập '+n+' mục'); return; }
@@ -1340,7 +1522,7 @@ function openSettings(){
   }
   var file=h('input',{type:'file',accept:'application/json,.json',hidden:true,onchange:function(e){ var f=e.target.files&&e.target.files[0]; if(f) importData(f); e.target.value=''; }});
   kids.push(
-    h('div',{}, h('h4',{text:'Sao lưu'}), h('p',{class:'lead',text:'Tải toàn bộ nhân vật và hồ sơ về thành một file, hoặc nhập lại từ file đã tải. Mục trùng mã sẽ bị ghi đè.'}),
+    h('div',{}, h('h4',{text:'Sao lưu'}), h('p',{class:'lead',text:'Tải toàn bộ nhân vật, hồ sơ và open world về thành một file, hoặc nhập lại từ file đã tải. Mục trùng mã sẽ bị ghi đè.'}),
       h('div',{class:'row',style:'margin-top:10px'},
         h('button',{class:'btn soft',type:'button',text:'Tải bản sao lưu',onclick:exportData}),
         h('button',{class:'btn soft',type:'button',text:'Nhập từ file…',onclick:function(){ file.click(); }}), file))
@@ -1364,7 +1546,7 @@ async function init(){
   bind();
   addSettingsButton();
   takeKeyFromHash();
-  var t0=location.hash.slice(1); if(t0==='ho-so') setTab('ho-so');
+  var t0=location.hash.slice(1); if(t0==='ho-so'||t0==='open-world') setTab(t0);
   renderAll();
   setTimeout(function(){ state.slow=true; renderChrome(); },10000);
   var key=getKey();
